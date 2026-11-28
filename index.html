@@ -1093,6 +1093,11 @@
     if (e.key === STORE_KEY) { items = load(); render(); }
   });
 
+  // Вернулись к приложению на следующий день — пересчитываем группы
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) render();
+  });
+
   /* ── Установка ───────────────────────────────────── */
 
   window.addEventListener('beforeinstallprompt', function (e) {
