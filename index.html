@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
@@ -246,6 +246,25 @@
   .clear-btn:active{background:var(--surface-2)}
 
   /* ── Тост ──────────────────────────────────────────── */
+  /* ── Подсказка про уведомления ─────────────────────── */
+  .nudge{
+    display:flex;align-items:center;gap:10px;
+    margin:0 0 12px;padding:9px 10px 9px 13px;
+    background:var(--accent-weak);border-radius:14px;
+    font-size:13.5px;line-height:1.35;color:var(--text);
+  }
+  .nudge span{flex:1;min-width:0}
+  .nudge button{border:0;cursor:pointer;touch-action:manipulation}
+  .nudge .on{
+    background:var(--accent);color:#fff;border-radius:10px;
+    padding:8px 11px;font-size:13px;font-weight:700;white-space:nowrap;
+  }
+  .nudge .x{
+    background:transparent;color:var(--muted);
+    padding:6px 4px;font-size:15px;line-height:1;
+  }
+  .val{margin-left:auto;color:var(--muted);font-size:15px;font-weight:600;white-space:nowrap}
+
   .toast{
     position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);
     transform:translate(-50%,140%);
@@ -363,17 +382,25 @@
     </form>
 
     <div class="chips" id="chips" role="group" aria-label="Срок для нового дела">
-      <button class="chip" type="button" data-date="none" aria-pressed="true">Без даты</button>
       <button class="chip" type="button" data-date="today" aria-pressed="false">Сегодня</button>
       <button class="chip" type="button" data-date="tomorrow" aria-pressed="false">Завтра</button>
       <button class="chip" type="button" id="pickChip" aria-pressed="false">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>
         <span id="pickChipText">Дата</span>
       </button>
+      <button class="chip" type="button" id="timeChip" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 1.9"/></svg>
+        <span id="timeChipText">Время</span>
+      </button>
     </div>
   </header>
 
   <main id="main">
+    <div class="nudge" id="nudge" hidden>
+      <span>🔔 Напомним за 30 минут до дела</span>
+      <button class="on" type="button" id="nudgeOn">Включить</button>
+      <button class="x" type="button" id="nudgeClose" aria-label="Скрыть">✕</button>
+    </div>
     <div id="groups"></div>
 
     <div class="empty" id="empty">
@@ -421,6 +448,15 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M11 18.5h2"/></svg>
       Установить на телефон
     </button>
+    <button class="sheet-item" id="notifRow" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 4-2 5-2 5h16s-2-1-2-5"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>
+      <span id="notifLabel">Напоминания за 30 минут</span>
+      <span class="val" id="notifState">выключены</span>
+    </button>
+    <button class="sheet-item" id="icsRow" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/><path d="M12 12.5v4m0 0-2-2m2 2 2-2"/></svg>
+      Скачать в календарь
+    </button>
     <button class="sheet-item danger" id="clearAllBtn" type="button">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 4h4"/><path d="M6.6 7l.8 12.1A1.9 1.9 0 0 0 9.3 21h5.4a1.9 1.9 0 0 0 1.9-1.9L17.4 7"/></svg>
       Удалить все дела
@@ -442,11 +478,18 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>
       Другая дата…
     </button>
+    <button class="sheet-item" id="pickTime" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 1.9"/></svg>
+      Время
+      <span class="val" id="timeValue">не задано</span>
+    </button>
     <button class="sheet-item" id="clearDate" type="button">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></svg>
-      Убрать дату
+      Убрать срок
     </button>
+    <p class="sheet-note">Напомним за 30 минут, если включены уведомления.</p>
     <input type="date" id="dateInput" class="sr-only" tabindex="-1" aria-hidden="true">
+    <input type="time" id="timeInput" class="sr-only" tabindex="-1" aria-hidden="true">
   </div>
 </dialog>
 
@@ -490,6 +533,9 @@
   var collapsed = false;
   var dateTargetId = null;
   var newDue = null;          // срок для следующего дела: 'YYYY-MM-DD' или null
+  var newTime = null;         // время для следующего дела: 'HH:MM' или null
+  var NUDGE_KEY = 'todo_nudge_dismissed';
+  var REMIND_MINUTES = 30;
 
   var el = {
     header: $('#header'),
@@ -513,6 +559,7 @@
     help: $('#help'),
     dateSheet: $('#dateSheet'),
     dateInput: $('#dateInput'),
+    timeInput: $('#timeInput'),
     menuBtn: $('#menuBtn')
   };
 
@@ -557,6 +604,22 @@
     return 'later';
   }
 
+  function timeStr(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+
+  function dueTimestamp(it) {
+    if (!it.due) return null;
+    var p = it.due.split('-');
+    var h = 0, m = 0;
+    if (it.time) { var t = it.time.split(':'); h = +t[0]; m = +t[1]; }
+    return new Date(+p[0], +p[1] - 1, +p[2], h, m, 0, 0).getTime();
+  }
+
+  function fmtDue(it) {
+    var g = groupOf(it.due);
+    var label = g === 'today' ? 'Сегодня' : g === 'tomorrow' ? 'Завтра' : fmtDate(it.due);
+    return it.time ? label + ', ' + it.time : label;
+  }
+
   /* ── Данные ──────────────────────────────────────── */
 
   function uid() {
@@ -573,11 +636,14 @@
         .filter(function (it) { return it && typeof it.title === 'string' && it.title.trim(); })
         .map(function (it) {
           var due = typeof it.due === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(it.due) ? it.due : null;
+          var time = due && typeof it.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(it.time) ? it.time : null;
           return {
             id: typeof it.id === 'string' ? it.id : uid(),
             title: String(it.title).slice(0, 200),
             done: !!it.done,
             due: due,
+            time: time,
+            remindedFor: Number(it.remindedFor) || null,
             createdAt: Number(it.createdAt) || Date.now(),
             doneAt: it.done ? (Number(it.doneAt) || Date.now()) : null
           };
@@ -604,8 +670,11 @@
     activeItems().forEach(function (it) { buckets[groupOf(it.due)].push(it); });
     ['overdue', 'today', 'tomorrow', 'later'].forEach(function (k) {
       buckets[k].sort(function (a, b) {
-        if (a.due === b.due) return byCreated(a, b);
-        return a.due < b.due ? -1 : 1;
+        if (a.due !== b.due) return a.due < b.due ? -1 : 1;
+        var at = a.time || '99:99';
+        var bt = b.time || '99:99';
+        if (at !== bt) return at < bt ? -1 : 1;
+        return byCreated(a, b);
       });
     });
     buckets.none.sort(byCreated);
@@ -623,20 +692,20 @@
   var ICON_CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.6l4.6 4.6L19 7.8"/></svg>';
   var ICON_TRASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 4h4"/><path d="M6.6 7l.8 12.1A1.9 1.9 0 0 0 9.3 21h5.4a1.9 1.9 0 0 0 1.9-1.9L17.4 7"/></svg>';
   var ICON_CAL = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>';
+  var ICON_CLOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 1.9"/></svg>';
 
   function dueHTML(it) {
     if (!it.due) {
       if (it.done) return '';
-      return '<button class="due add" type="button" aria-label="Указать срок">+ дата</button>';
+      return '<button class="due add" type="button" aria-label="Указать срок">+ срок</button>';
     }
     var g = groupOf(it.due);
     var cls = 'due';
-    var label = fmtDate(it.due);
-    if (g === 'today') { cls += ' today'; label = 'Сегодня'; }
-    else if (g === 'tomorrow') { cls += ''; label = 'Завтра'; }
-    else if (g === 'overdue') { cls += ' overdue'; }
+    if (g === 'today') cls += ' today';
+    else if (g === 'overdue') cls += ' overdue';
+    var label = fmtDue(it);
     return '<button class="' + cls + '" type="button" aria-label="Срок: ' + esc(label) + '. Изменить">' +
-           ICON_CAL + '<span>' + esc(label) + '</span></button>';
+           (it.time ? ICON_CLOCK : ICON_CAL) + '<span>' + esc(label) + '</span></button>';
   }
 
   function rowHTML(it) {
@@ -712,6 +781,8 @@
     el.progress.setAttribute('aria-valuenow', String(pct));
     el.progress.hidden = total === 0;
 
+    updateNudge();
+
     lastAddedId = null;
 
     if (editingId) {
@@ -729,13 +800,14 @@
     if (navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) {} }
   }
 
-  function addTitles(list, due) {
+  function addTitles(list, due, time) {
     var added = 0;
     list.forEach(function (raw) {
       var title = String(raw).trim().replace(/\s+/g, ' ').slice(0, 200);
       if (!title) return;
       var it = {
         id: uid(), title: title, done: false, due: due || null,
+        time: due ? (time || null) : null, remindedFor: null,
         createdAt: Date.now() + added, doneAt: null
       };
       items.push(it);
@@ -748,13 +820,15 @@
   function handleAdd() {
     var value = el.input.value;
     if (!value.trim()) { el.input.focus(); return; }
-    var n = addTitles(value.split(/\r?\n/), newDue);
+    var n = addTitles(value.split(/\r?\n/), newDue, newTime);
     el.input.value = '';
     if (n) {
       save();
       render();
       vibrate(8);
-      setNewDue(null);   // следующее дело — снова без даты
+      setNewDue(null);   // следующее дело — снова без срока
+      setNewTime(null);
+      checkReminders();
     }
     el.input.focus();
   }
@@ -873,6 +947,13 @@
     }
   }
 
+  function setNewTime(t) {
+    newTime = t || null;
+    var chip = $('#timeChip');
+    $('#timeChipText').textContent = newTime || 'Время';
+    chip.setAttribute('aria-pressed', newTime ? 'true' : 'false');
+  }
+
   function openDateSheet(id) {
     dateTargetId = id;
     var it = findItem(id);
@@ -885,6 +966,7 @@
       btn.classList.toggle('on', current === val);
     });
     $('#clearDate').hidden = !current;
+    $('#timeValue').textContent = (it && it.time) ? it.time : 'не задано';
     el.dateSheet.showModal();
   }
 
@@ -893,11 +975,36 @@
     var it = findItem(dateTargetId);
     if (it) {
       it.due = due;
+      if (!due) it.time = null;
+      it.remindedFor = null;
       save();
       render();
       vibrate(6);
     }
     el.dateSheet.close();
+  }
+
+  function applyTime(time) {
+    if (!dateTargetId) return;
+    var it = findItem(dateTargetId);
+    if (it) {
+      if (!it.due) it.due = todayStr();
+      it.time = time || null;
+      it.remindedFor = null;
+      save();
+      render();
+      vibrate(6);
+    }
+    el.dateSheet.close();
+  }
+
+  function pickNativeTime(value) {
+    try { el.timeInput.value = value || ''; } catch (e) { el.timeInput.value = ''; }
+    if (typeof el.timeInput.showPicker === 'function') {
+      try { el.timeInput.showPicker(); return; } catch (e) { /* нужен жест */ }
+    }
+    el.timeInput.focus();
+    el.timeInput.click();
   }
 
   function pickNativeDate(target) {
@@ -929,6 +1036,148 @@
     el.toast.classList.remove('show');
   }
 
+  /* ── Напоминания ─────────────────────────────────── */
+
+  function notifSupported() {
+    return typeof Notification !== 'undefined' && 'serviceWorker' in navigator;
+  }
+
+  function notifPermission() {
+    return notifSupported() ? Notification.permission : 'unsupported';
+  }
+
+  function hasTimedTasks() {
+    return items.some(function (i) { return !i.done && i.due && i.time; });
+  }
+
+  function nudgeDismissed() {
+    try { return localStorage.getItem(NUDGE_KEY) === '1'; } catch (e) { return false; }
+  }
+
+  function updateNudge() {
+    $('#nudge').hidden = !(hasTimedTasks() && notifPermission() === 'default' && !nudgeDismissed());
+    var state = $('#notifState');
+    if (!state) return;
+    var p = notifPermission();
+    state.textContent = p === 'granted' ? 'включены'
+      : p === 'denied' ? 'запрещены'
+      : p === 'unsupported' ? 'нет'
+      : 'выключены';
+  }
+
+  function enableNotifications() {
+    if (!notifSupported()) { showToast('Браузер не поддерживает уведомления', false); return; }
+    if (Notification.permission === 'denied') {
+      showToast('Уведомления запрещены в настройках Chrome', false);
+      return;
+    }
+    Promise.resolve(Notification.requestPermission()).then(function (p) {
+      updateNudge();
+      if (p === 'granted') showToast('Напоминания включены', false);
+      else if (p === 'denied') showToast('Уведомления запрещены', false);
+    }).catch(function () {});
+  }
+
+  function reminderBody(it) {
+    var at = dueTimestamp(it);
+    var mins = Math.round((at - Date.now()) / 60000);
+    var tail = mins >= 1 ? 'через ' + mins + ' мин' : 'уже скоро';
+    return fmtDue(it) + ' · ' + tail;
+  }
+
+  function notifyTask(it) {
+    if (!('serviceWorker' in navigator)) return Promise.reject(new Error('no sw'));
+    return navigator.serviceWorker.ready.then(function (reg) {
+      return reg.showNotification(it.title, {
+        body: reminderBody(it),
+        tag: 'task-' + it.id,
+        icon: 'icons/icon-192.png',
+        badge: 'icons/icon-192.png',
+        lang: 'ru',
+        data: { id: it.id }
+      });
+    });
+  }
+
+  function checkReminders(force) {
+    var now = Date.now();
+    var changed = false;
+    items.forEach(function (it) {
+      if (it.done || !it.due || !it.time) return;
+      var at = dueTimestamp(it);
+      if (!at) return;
+      var remind = at - REMIND_MINUTES * 60000;
+      if (now < remind || now > at) return;            // рано или дело уже началось
+      if (it.remindedFor === remind) return;           // уже напомнили
+      if (!force && now - (it.createdAt || 0) < 60000) return;  // только что добавили
+      it.remindedFor = remind;
+      changed = true;
+      if (notifPermission() === 'granted') {
+        notifyTask(it).catch(function () {});
+      } else {
+        showToast('Скоро: ' + it.title + ' · ' + fmtDue(it), false);
+      }
+    });
+    if (changed) save();
+    updateNudge();
+  }
+
+  /* ── Календарь (.ics) ────────────────────────────── */
+
+  function icsEscape(s) {
+    return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+  }
+
+  function icsStamp() {
+    return new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  }
+
+  function icsDateTime(it, plusMinutes) {
+    var d = new Date(dueTimestamp(it) + (plusMinutes || 0) * 60000);
+    return '' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + 'T' +
+           pad(d.getHours()) + pad(d.getMinutes()) + '00';
+  }
+
+  function buildICS() {
+    var stamp = icsStamp();
+    var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dela//RU', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+    items.filter(function (it) { return it.due && !it.done; }).forEach(function (it) {
+      lines.push('BEGIN:VEVENT');
+      lines.push('UID:' + it.id + '@dela');
+      lines.push('DTSTAMP:' + stamp);
+      if (it.time) {
+        lines.push('DTSTART:' + icsDateTime(it, 0));
+        lines.push('DTEND:' + icsDateTime(it, 30));
+        lines.push('BEGIN:VALARM');
+        lines.push('ACTION:DISPLAY');
+        lines.push('DESCRIPTION:' + icsEscape(it.title));
+        lines.push('TRIGGER:-PT30M');
+        lines.push('END:VALARM');
+      } else {
+        lines.push('DTSTART;VALUE=DATE:' + it.due.replace(/-/g, ''));
+      }
+      lines.push('SUMMARY:' + icsEscape(it.title));
+      lines.push('END:VEVENT');
+    });
+    lines.push('END:VCALENDAR');
+    return lines.join('\r\n') + '\r\n';
+  }
+
+  function downloadICS() {
+    var todo = items.filter(function (it) { return it.due && !it.done; });
+    if (!todo.length) { showToast('Нет дел с датой', false); return; }
+    var blob = new Blob([buildICS()], { type: 'text/calendar;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'dela.ics';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    showToast('Файл календаря сохранён', false);
+  }
+
   /* ── Обмен списком ───────────────────────────────── */
 
   function asText() {
@@ -941,7 +1190,7 @@
       any = true;
       out.push(GROUP_TITLES[key] + ':');
       list.forEach(function (it) {
-        out.push('• ' + it.title + (it.due && key === 'later' ? ' — ' + fmtDate(it.due) : ''));
+        out.push('• ' + it.title + (it.due ? ' — ' + fmtDue(it) : ''));
       });
       out.push('');
     });
@@ -1031,18 +1280,38 @@
   el.chips.addEventListener('click', function (e) {
     var chip = e.target.closest('.chip');
     if (!chip) return;
+    if (chip.id === 'timeChip') {
+      if (!newDue) setNewDue(todayStr());
+      pickNativeTime(newTime);
+      return;
+    }
     var key = chip.getAttribute('data-date');
-    if (key === 'none') setNewDue(null);
-    else if (key === 'today') setNewDue(todayStr());
-    else if (key === 'tomorrow') setNewDue(shiftDays(1));
+    if (key === 'today') toggleNewDue(todayStr());
+    else if (key === 'tomorrow') toggleNewDue(shiftDays(1));
     else pickNativeDate(null);
   });
+
+  function toggleNewDue(due) {
+    if (newDue === due) { setNewDue(null); setNewTime(null); }
+    else setNewDue(due);
+  }
 
   el.dateInput.addEventListener('change', function () {
     var value = el.dateInput.value;
     if (!value) return;
     if (dateTargetId) applyDue(value);
     else setNewDue(value);
+  });
+
+  el.timeInput.addEventListener('change', function () {
+    var value = el.timeInput.value;
+    if (!value) return;
+    if (dateTargetId) {
+      applyTime(value);
+    } else {
+      if (!newDue) setNewDue(todayStr());
+      setNewTime(value);
+    }
   });
 
   el.dateSheet.addEventListener('click', function (e) {
@@ -1059,7 +1328,19 @@
   $('#pickDate').addEventListener('click', function () {
     pickNativeDate(findItem(dateTargetId));
   });
+  $('#pickTime').addEventListener('click', function () {
+    var it = findItem(dateTargetId);
+    pickNativeTime(it ? it.time : null);
+  });
   $('#clearDate').addEventListener('click', function () { applyDue(null); });
+
+  $('#nudgeOn').addEventListener('click', enableNotifications);
+  $('#nudgeClose').addEventListener('click', function () {
+    try { localStorage.setItem(NUDGE_KEY, '1'); } catch (e) {}
+    updateNudge();
+  });
+  $('#notifRow').addEventListener('click', function () { el.menu.close(); setTimeout(enableNotifications, 60); });
+  $('#icsRow').addEventListener('click', function () { el.menu.close(); setTimeout(downloadICS, 60); });
 
   el.clearDone.addEventListener('click', clearDone);
   el.undoBtn.addEventListener('click', undo);
@@ -1095,7 +1376,7 @@
 
   // Вернулись к приложению на следующий день — пересчитываем группы
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) render();
+    if (!document.hidden) { render(); checkReminders(); }
   });
 
   /* ── Установка ───────────────────────────────────── */
@@ -1129,19 +1410,30 @@
   items = load();
   try { collapsed = localStorage.getItem(COLLAPSE_KEY) === '1'; } catch (e) {}
   setNewDue(null);
+  setNewTime(null);
   render();
+  updateNudge();
+  checkReminders();
 
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').catch(function () {});
+      navigator.serviceWorker.register('sw.js').then(function () {
+        return navigator.serviceWorker.ready;
+      }).then(function () {
+        checkReminders();
+      }).catch(function () {});
     });
   }
+
+  setInterval(checkReminders, 20000);
 
   // Для автотестов
   window.__tasks = {
     get items() { return items.slice(); },
-    add: function (t, due) { addTitles([t], due || null); save(); render(); },
-    reset: function () { items = []; save(); render(); }
+    add: function (t, due, time) { addTitles([t], due || null, time || null); save(); render(); },
+    reset: function () { items = []; save(); render(); },
+    checkReminders: checkReminders,
+    ics: buildICS
   };
 })();
 </script>
